@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pulse Lite Sniper PRO</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-black text-white">
+
+<div id="app" class="p-4 max-w-4xl mx-auto"></div>
+
+<script>
+// ===================== STORAGE =====================
+function saveState(state){
+  localStorage.setItem("pulse_state", JSON.stringify(state));
+}
+function loadState(){
+  return JSON.parse(localStorage.getItem("pulse_state")||"null");
+}
+
+// ===================== ENGINE =====================
+function predict(history){
+  if(history.length<2) return [];
+  const n1 = history[0];
+  const n2 = history[1];
+  const res = [];
+
+  res.push((n1+n2)%37);
+  res.push(Math.abs(n1-n2));
+  res.push((36-n1));
+
+  return [...new Set(res)].slice(0,3);
+}
+
+// ===================== STATE =====================
+let state = loadState() || {
+  history:[],
+  predictions:[],
+  hits:0,
+  rounds:0
+};
+
+// ===================== ACTIONS =====================
+function add(n){
+  const hit = state.predictions.includes(n);
+  if(state.predictions.length>0) state.rounds++;
+  if(hit) state.hits++;
+
+  state.history.unshift(n);
+  state.history = state.history.slice(0,50);
+  state.predictions = predict(state.history);
+
+  saveState(state);
+  render();
+}
+
+function reset(){
+  localStorage.removeItem("pulse_state");
+  location.reload();
+}
+
+// ===================== UI =====================
+function render(){
+  const hitRate = state.rounds?((state.hits/state.rounds)*100).toFixed(1):"--";
+
+  document.getElementById("app").innerHTML = `
+
+  <div class="flex justify-between items-center mb-4">
+    <h1 class="text-xl font-bold">PULSE PRO</h1>
+    <button onclick="reset()" class="bg-red-500 px-3 py-1 rounded">Reset</button>
+  </div>
+
+  <div class="mb-4">Taxa: ${hitRate}% (${state.hits}/${state.rounds})</div>
+
+  <div class="grid grid-cols-6 gap-2 mb-4">
+    ${[...Array(37).keys()].map(n=>`
+      <button onclick="add(${n})" class="bg-gray-800 p-2 rounded">${n}</button>
+    `).join("")}
+  </div>
+
+  <div class="mb-4">
+    <h2 class="font-bold mb-2">Previsões</h2>
+    <div class="flex gap-2">
+      ${state.predictions.map(p=>`<div class="bg-green-500 px-3 py-2 rounded">${p}</div>`).join("")}
+    </div>
+  </div>
+
+  <div>
+    <h2 class="font-bold mb-2">Histórico</h2>
+    <div class="flex flex-wrap gap-2">
+      ${state.history.map(n=>`<div class="bg-gray-700 px-2 py-1 rounded">${n}</div>`).join("")}
+    </div>
+  </div>
+
+  `;
+}
+
+render();
+</script>
+
+</body>
+</html>
